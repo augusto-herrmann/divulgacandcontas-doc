@@ -378,6 +378,12 @@ paths:
                     format: nullable
                   idPrestador:
                     type: string
+                  tpPrestador:
+                    type: string
+                    description: >
+                      Tipo de prestador. Campo descoberto por teste direto
+                      da URL em 21/08/2026 — não estava no levantamento
+                      original.
                   idPrestadorVice:
                     type: string
                   idUltimaEntrega:
@@ -680,6 +686,13 @@ paths:
         404:
           description: não encontrado
           content: {}
+  # ---------------------------------------------------------------------
+  # Endpoints abaixo mapeados por observação do tráfego de rede do site
+  # oficial em 19/08/2026 (não fazem parte do levantamento original).
+  # Vários ainda não têm o schema de resposta totalmente documentado —
+  # foram capturados via UI, não testados isoladamente. Contribuições
+  # bem-vindas para completar os schemas e confirmar os parâmetros.
+  # ---------------------------------------------------------------------
   /eleicao/eleicao-atual:
     get:
       tags:
@@ -707,7 +720,11 @@ paths:
       tags:
       - eleicoes
       summary: Municípios da UF
-      description: Lista de municípios de uma UF para a eleição
+      description: >
+        Lista de municípios de uma UF para a eleição. CONFIRMADO em
+        21/08/2026 por teste direto: para eleições de abrangência federal
+        (ex.: governador PA 2022) retorna um array VAZIO — o endpoint
+        parece só devolver dados reais para eleições municipais.
       operationId: buscarMunicipiosDaUf
       parameters:
       - name: uf
@@ -776,7 +793,9 @@ paths:
       summary: Aviso de resultado desatualizado
       description: >
         Indica se o resultado eleitoral exibido para o cargo/UF está
-        desatualizado. Schema de resposta não confirmado.
+        desatualizado. CONFIRMADO em 21/08/2026: o corpo da resposta
+        vem vazio (sem JSON) — provavelmente o sinal está apenas no
+        status HTTP (200 = ok) ou em um header, não em conteúdo.
       operationId: resultadoDesatualizado
       parameters:
       - name: idEleicao
@@ -807,8 +826,10 @@ paths:
       - eleicoes
       summary: Replicação de divulgação do ano
       description: >
-        Chamado ao trocar de eleição no menu. Significado exato do retorno
-        não confirmado.
+        Chamado ao trocar de eleição no menu. CORRIGIDO em 21/08/2026 por
+        teste direto: NÃO é uma flag booleana como se supunha antes — o
+        retorno é um número inteiro representando um timestamp em
+        milissegundos (epoch), ex.: `1787169000000`.
       operationId: replicacaoDivulgaAno
       parameters:
       - name: ano
@@ -820,7 +841,13 @@ paths:
       responses:
         200:
           description: OK
-          content: {}
+          content:
+            application/json:
+              schema:
+                type: integer
+                format: int64
+                description: Epoch em milissegundos.
+                example: 1787169000000
   /sistema:
     get:
       tags:
@@ -828,12 +855,19 @@ paths:
       summary: Metadados do sistema
       description: >
         Informações gerais do sistema (chamado em praticamente toda
-        navegação). Schema de resposta não confirmado.
+        navegação). Schema confirmado por teste direto em 21/08/2026.
       operationId: sistema
       responses:
         200:
           description: OK
-          content: {}
+          content:
+            application/json:
+              schema:
+                type: object
+                description: >
+                  Objeto com metadados gerais do sistema (versão, parâmetros
+                  de configuração). Estrutura completa ainda não documentada
+                  campo a campo — contribuições bem-vindas.
   /arquivo/img/{idEleicao}/{idCandidato}/{uf}:
     servers:
     - url: https://divulgacandcontas.tse.jus.br/divulga/rest
@@ -954,14 +988,17 @@ paths:
       description: >
         A UI faz polling neste endpoint (a cada ~2s) enquanto o Excel de
         receitas é gerado de forma assíncrona. Retorna um array de string,
-        ex.: `["GERANDO"]`. Em duas tentativas (20/08/2026), com um
-        candidato de ~700 mil reais em receitas, o status permaneceu
-        "GERANDO" por mais de 40 segundos sem concluir — não conseguimos
-        capturar nem o valor final de status nem a URL de download do
-        arquivo pronto. Vale tentar de novo com timeout maior, ou verificar
-        se existe um endpoint de "iniciar geração" separado que não
-        estamos chamando (o clique no ícone de exportar pode estar
-        disparando outra requisição que não capturamos).
+        ex.: `["GERANDO"]`. TESTADO EXAUSTIVAMENTE em 20-21/08/2026 (UI e
+        chamadas diretas, em candidatos de campanha grande e pequena): o
+        status nunca saiu de "GERANDO", mesmo aguardando bem mais que os
+        alguns segundos normalmente necessários. Testamos também: POST
+        neste mesmo endpoint (405 Method Not Allowed), `GET .../xlsx`
+        sem `/status` (404), `.../xlsx/gerar` (404) e `.../xlsx/download`
+        (404). Não há, aparentemente, nenhuma chamada de "iniciar geração"
+        separada sendo perdida — o comportamento observado é consistente
+        com uma funcionalidade quebrada/travada no próprio site oficial
+        (o botão de exportar parece não funcionar em produção no momento
+        deste levantamento). Não localizamos a URL final de download.
       operationId: receitasXlsxStatus
       parameters:
       - name: idEleicao
@@ -1023,41 +1060,53 @@ paths:
           type: string
       responses:
         200:
-          description: OK
+          description: >
+            OK. CORRIGIDO em 21/08/2026 por teste direto da URL (sem UI):
+            o endpoint devolve um ARRAY de despesas diretamente (não um
+            objeto com `totalBrutoRecebido`/`itens` como se supunha antes).
+            Os nomes de campo abaixo foram confirmados no JSON real.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  totalBrutoRecebido:
-                    type: number
-                  itens:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        fornecedor:
-                          type: string
-                        cpfCnpj:
-                          type: string
-                        doadorOriginario:
-                          type: string
-                          format: nullable
-                        cpfCnpjOriginario:
-                          type: string
-                          format: nullable
-                        data:
-                          type: string
-                        tipoDespesa:
-                          type: string
-                        valor:
-                          type: number
-                        beneficiarioContratante:
-                          type: string
-                        especieDocumento:
-                          type: string
-                        numeroDocumento:
-                          type: string
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cpfCnpjFornecedor:
+                      type: string
+                    nomeFornecedor:
+                      type: string
+                    cpfCnpjDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nomeDoadorOriginario:
+                      type: string
+                      format: nullable
+                    numeroRecibo:
+                      type: string
+                      format: nullable
+                    numeroDocumento:
+                      type: string
+                    valor:
+                      type: number
+                    data:
+                      type: string
+                    especieRecurso:
+                      type: string
+                    tipoDespesa:
+                      type: string
+                    descricaoDespesa:
+                      type: string
+                    especieDocumento:
+                      type: string
+                    beneficiadoContratante:
+                      type: string
+                      description: "\"Titular\" ou \"Vice\" — nome de campo correto (não `beneficiarioContratante`)."
+                    docFornecedor:
+                      type: string
+                      format: nullable
+                    quantidade:
+                      type: integer
   /prestador/consulta/extrato/{idEleicao}/{ano}/{idPrestador}/{turno}/{agencia}/{conta}:
     get:
       tags:
@@ -1117,49 +1166,52 @@ paths:
         example: "768472"
       responses:
         200:
-          description: OK
+          description: >
+            OK. CORRIGIDO em 21/08/2026 por teste direto da URL (sem UI):
+            o endpoint devolve um ARRAY de lançamentos diretamente, e não
+            um objeto com metadados da conta (banco/agência/conta/saldo)
+            envolvendo a lista, como se supunha antes — esses metadados
+            não aparecem na resposta (já são conhecidos pelos parâmetros
+            da própria URL).
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  banco:
-                    type: string
-                  agencia:
-                    type: string
-                  conta:
-                    type: string
-                  dataAbertura:
-                    type: string
-                  tipoRecurso:
-                    type: string
-                  totalCredito:
-                    type: number
-                  totalDebito:
-                    type: number
-                  saldo:
-                    type: number
-                  lancamentos:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        data:
-                          type: string
-                        historico:
-                          type: string
-                        operacao:
-                          type: string
-                        cpfCnpjContraparte:
-                          type: string
-                        creditoDebito:
-                          type: string
-                        valor:
-                          type: number
-                        bancoContraparte:
-                          type: string
-                        agenciaContaContraparte:
-                          type: string
+                type: array
+                items:
+                  type: object
+                  properties:
+                    dtLancamento:
+                      type: string
+                    historico:
+                      type: string
+                    operacao:
+                      type: string
+                    numeroDocumento:
+                      type: string
+                      format: nullable
+                    cpfCnpjContraparte:
+                      type: string
+                      format: nullable
+                    nomeContraparte:
+                      type: string
+                      format: nullable
+                    tipoLancamento:
+                      type: string
+                      description: "Ex.: crédito/débito."
+                    valorLancamento:
+                      type: number
+                    nomeBancoContraparte:
+                      type: string
+                      format: nullable
+                    numeroBancoContraparte:
+                      type: string
+                      format: nullable
+                    agenciaContraparte:
+                      type: string
+                      format: nullable
+                    contaContraparte:
+                      type: string
+                      format: nullable
   /prestador/consulta/nfes/{idEleicao}/{ano}/{idPrestador}:
     get:
       tags:
@@ -1167,7 +1219,14 @@ paths:
       summary: Notas fiscais eletrônicas
       description: >
         Notas fiscais eletrônicas vinculadas à prestação de contas. Schema
-        confirmado em 20/08/2026 com um candidato com dezenas de notas.
+        CORRIGIDO em 21/08/2026 por teste direto da URL: os nomes de campo
+        reais são diferentes dos observados via UI em 20/08/2026 (ex.:
+        `nmEmitente` em vez de `nomeEmitente`, `naturezaOp` em vez de
+        `naturezaOperacao`, `numeroNf` em vez de `numeroNF`, `dsUe` em vez
+        de `ueLocal`, sem campo `contratante`). Também foram descobertos
+        dois campos ausentes na versão anterior: `chaveAcesso` (chave de
+        acesso da NFe) e `link` (URL externa para o portal de verificação
+        de NFSe do município emissor).
       operationId: notasFiscais
       parameters:
       - name: idEleicao
@@ -1197,20 +1256,19 @@ paths:
                 items:
                   type: object
                   properties:
-                    contratante:
-                      type: string
-                      description: "\"Titular\" ou \"Vice\""
                     cnpjEmitente:
                       type: string
-                    nomeEmitente:
+                    nmEmitente:
                       type: string
-                    naturezaOperacao:
+                    naturezaOp:
                       type: string
                     modelo:
                       type: string
                     dataEmissao:
-                      type: string
-                    numeroNF:
+                      type: integer
+                      format: int64
+                      description: Epoch em milissegundos (não string formatada).
+                    numeroNf:
                       type: string
                     numeroSerie:
                       type: string
@@ -1221,7 +1279,17 @@ paths:
                       type: string
                     unidadeArrecadadora:
                       type: string
-                    ueLocal:
+                    dsUe:
+                      type: string
+                    chaveAcesso:
+                      type: string
+                      description: Chave de acesso da NFe.
+                    link:
+                      type: string
+                      description: >
+                        URL externa para o portal de verificação de NFSe da
+                        prefeitura/município emissor (fora do domínio do TSE).
+                    tipoNota:
                       type: string
   /prestador/consulta/comercializacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
     get:
