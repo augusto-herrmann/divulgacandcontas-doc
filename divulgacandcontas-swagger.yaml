@@ -952,9 +952,16 @@ paths:
       - contas
       summary: Status de geração do Excel de receitas
       description: >
-        A UI faz polling neste endpoint enquanto o Excel de receitas é
-        gerado de forma assíncrona. Não identificamos ainda a URL de
-        download servida quando o status indica "pronto".
+        A UI faz polling neste endpoint (a cada ~2s) enquanto o Excel de
+        receitas é gerado de forma assíncrona. Retorna um array de string,
+        ex.: `["GERANDO"]`. Em duas tentativas (20/08/2026), com um
+        candidato de ~700 mil reais em receitas, o status permaneceu
+        "GERANDO" por mais de 40 segundos sem concluir — não conseguimos
+        capturar nem o valor final de status nem a URL de download do
+        arquivo pronto. Vale tentar de novo com timeout maior, ou verificar
+        se existe um endpoint de "iniciar geração" separado que não
+        estamos chamando (o clique no ícone de exportar pode estar
+        disparando outra requisição que não capturamos).
       operationId: receitasXlsxStatus
       parameters:
       - name: idEleicao
@@ -986,10 +993,16 @@ paths:
       - contas
       summary: Despesas do prestador
       description: >
-        Despesas do candidato. Pelo padrão observado em receitas, é
-        provável que também aceite as variantes `/rank`, `/lista?pagina=`
-        e `/xlsx/status` — não confirmado ainda (o candidato usado no
-        levantamento não tinha despesas detalhadas suficientes).
+        Despesas do candidato, retornadas de uma só vez (sem paginação),
+        já com todos os lançamentos. CONFIRMADO em 20/08/2026 com um
+        candidato de campanha grande (>1800 lançamentos): ao contrário de
+        receitas, despesas NÃO tem endpoints separados `/rank` e
+        `/lista?pagina=` — a UI alterna entre visão agrupada por
+        fornecedor e visão item a item reordenando os mesmos dados no
+        cliente, sem nova chamada de rede. O botão "Exportar" também não
+        dispara nenhuma chamada de rede nesta tela (provavelmente gera o
+        xlsx no próprio navegador a partir dos dados já carregados,
+        diferente de receitas).
       operationId: despesas
       parameters:
       - name: idEleicao
@@ -1015,15 +1028,53 @@ paths:
             application/json:
               schema:
                 type: object
-  /prestador/consulta/extrato/{idEleicao}/{ano}/{idPrestador}/{p1}/{p2}/{p3}:
+                properties:
+                  totalBrutoRecebido:
+                    type: number
+                  itens:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        fornecedor:
+                          type: string
+                        cpfCnpj:
+                          type: string
+                        doadorOriginario:
+                          type: string
+                          format: nullable
+                        cpfCnpjOriginario:
+                          type: string
+                          format: nullable
+                        data:
+                          type: string
+                        tipoDespesa:
+                          type: string
+                        valor:
+                          type: number
+                        beneficiarioContratante:
+                          type: string
+                        especieDocumento:
+                          type: string
+                        numeroDocumento:
+                          type: string
+  /prestador/consulta/extrato/{idEleicao}/{ano}/{idPrestador}/{turno}/{agencia}/{conta}:
     get:
       tags:
       - contas
       summary: Extrato bancário
       description: >
-        Extrato bancário do prestador. O significado exato de p1/p2/p3
-        (possivelmente conta/agência/sequencial) não foi confirmado —
-        precisa de mais amostras.
+        Extrato de uma conta bancária de campanha. CONFIRMADO em
+        20/08/2026 trocando de conta no seletor da tela "Extratos
+        Bancários" de um candidato com 6 contas (titular/vice x 3 tipos de
+        recurso): `agencia` e `conta` mudam exatamente como esperado
+        (a `conta` bate com o número mostrado no card "Conta" da UI); o
+        primeiro parâmetro ficou fixo em `1` em todas as amostras
+        (titular e vice, portanto não parece indicar titularidade —
+        acreditamos que seja o turno, já que só testamos contas do 1º
+        turno, mas isso não foi confirmado com uma conta de 2º turno).
+        Note também que `idPrestador` é diferente para titular e vice
+        (cada um tem seu próprio prestador de contas).
       operationId: extratoBancario
       parameters:
       - name: idEleicao
@@ -1043,21 +1094,27 @@ paths:
         required: true
         schema:
           type: string
-      - name: p1
+      - name: turno
+        in: path
+        description: >
+          Observado sempre como `1` nas amostras coletadas — hipótese não
+          confirmada de que representa o turno da eleição.
+        required: true
+        schema:
+          type: integer
+        example: 1
+      - name: agencia
         in: path
         required: true
         schema:
           type: string
-      - name: p2
+        example: "2946"
+      - name: conta
         in: path
         required: true
         schema:
           type: string
-      - name: p3
-        in: path
-        required: true
-        schema:
-          type: string
+        example: "768472"
       responses:
         200:
           description: OK
@@ -1065,12 +1122,52 @@ paths:
             application/json:
               schema:
                 type: object
+                properties:
+                  banco:
+                    type: string
+                  agencia:
+                    type: string
+                  conta:
+                    type: string
+                  dataAbertura:
+                    type: string
+                  tipoRecurso:
+                    type: string
+                  totalCredito:
+                    type: number
+                  totalDebito:
+                    type: number
+                  saldo:
+                    type: number
+                  lancamentos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        data:
+                          type: string
+                        historico:
+                          type: string
+                        operacao:
+                          type: string
+                        cpfCnpjContraparte:
+                          type: string
+                        creditoDebito:
+                          type: string
+                        valor:
+                          type: number
+                        bancoContraparte:
+                          type: string
+                        agenciaContaContraparte:
+                          type: string
   /prestador/consulta/nfes/{idEleicao}/{ano}/{idPrestador}:
     get:
       tags:
       - contas
       summary: Notas fiscais eletrônicas
-      description: Notas fiscais eletrônicas vinculadas à prestação de contas
+      description: >
+        Notas fiscais eletrônicas vinculadas à prestação de contas. Schema
+        confirmado em 20/08/2026 com um candidato com dezenas de notas.
       operationId: notasFiscais
       parameters:
       - name: idEleicao
@@ -1096,7 +1193,36 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                type: array
+                items:
+                  type: object
+                  properties:
+                    contratante:
+                      type: string
+                      description: "\"Titular\" ou \"Vice\""
+                    cnpjEmitente:
+                      type: string
+                    nomeEmitente:
+                      type: string
+                    naturezaOperacao:
+                      type: string
+                    modelo:
+                      type: string
+                    dataEmissao:
+                      type: string
+                    numeroNF:
+                      type: string
+                    numeroSerie:
+                      type: string
+                      format: nullable
+                    valor:
+                      type: number
+                    ue:
+                      type: string
+                    unidadeArrecadadora:
+                      type: string
+                    ueLocal:
+                      type: string
   /prestador/consulta/comercializacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
     get:
       tags:
