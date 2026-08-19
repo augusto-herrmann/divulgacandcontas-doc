@@ -902,11 +902,16 @@ paths:
       - contas
       summary: Receitas do prestador (ranking)
       description: >
-        Receitas agrupadas/ranqueadas por doador. Schema CONFIRMADO em
-        21/08/2026 por teste direto: a resposta é um ARRAY direto (não um
-        objeto), com paginação real — `pagina=2` num candidato com poucos
-        doadores retornou array vazio, indicando que a paginação server-side
-        funciona e simplesmente esgota os resultados.
+        Receitas agrupadas/ranqueadas por doador (visão padrão, ícone de
+        estrela na UI — mostra percentual de participação de cada doador
+        no total). Schema CONFIRMADO em 21/08/2026 por teste direto: a
+        resposta é um ARRAY direto (não um objeto). CORREÇÃO IMPORTANTE
+        sobre paginação (22/08/2026): o parâmetro `pagina` NÃO implementa
+        paginação real. Testamos com candidatos de 10, 76, 117 e 533
+        receitas — em todos os casos `pagina=1` (e também `pagina=0` e a
+        chamada sem o parâmetro) retornam o dataset COMPLETO de uma vez,
+        e qualquer valor `pagina>=2` retorna sempre array vazio. Ou seja,
+        na prática não existe paginação: o endpoint sempre devolve tudo.
       operationId: receitasRank
       parameters:
       - name: idEleicao
@@ -923,11 +928,22 @@ paths:
           type: string
       - name: idCandidato
         in: path
+        description: >
+          Apesar do nome, NÃO é o campo `idCandidato` retornado por
+          `/prestador/consulta/...` (que é o mesmo id longo da URL do
+          candidato). É o campo `idUltimaEntrega` daquela resposta — um
+          id numérico menor (ex.: `4635163`), específico da última
+          entrega de prestação de contas. Confirmado por teste direto em
+          22/08/2026 comparando os dois valores em vários candidatos.
         required: true
         schema:
           type: string
       - name: pagina
         in: query
+        description: >
+          Aceito pela API mas sem efeito real de paginação — ver nota em
+          `description` acima. Qualquer valor >= 2 retorna array vazio;
+          0, 1 ou omitido retornam o dataset completo.
         required: false
         schema:
           type: integer
@@ -966,6 +982,81 @@ paths:
                     financiamentoColetivo:
                       type: string
                       format: nullable
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/alfabetico:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (ordem alfabética por doador)
+      description: >
+        ENDPOINT NOVO, descoberto em 22/08/2026 por teste direto (não
+        estava mapeado nas rodadas anteriores). É acessado pelo ícone de
+        ordenação (setas ↑↓) ao lado de "Exportar" na tela de receitas —
+        mesmo schema de resposta do `/rank` (mesmos campos, incluindo
+        `percentualTotal`), mas ordenado alfabeticamente pelo nome do
+        doador em vez de por valor recebido. Confirma que a UI não tem
+        filtros de data/tipo — o que existem são 3 visões alternativas
+        dos mesmos dados: `/rank` (por valor, ícone de estrela — visão
+        padrão), `/alfabetico` (por nome, ícone de ordenação) e `/lista`
+        (item a item, ícone de lista). Mesma ressalva de paginação
+        (`pagina` sem efeito real) e de nomenclatura do parâmetro
+        `idCandidato` (na verdade é o `idUltimaEntrega`) que os outros
+        dois endpoints de receitas.
+      operationId: receitasAlfabetico
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `/rank`.
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tipoConsulta:
+                      type: string
+                      example: R
+                    codReceita:
+                      type: integer
+                      format: nullable
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    roni:
+                      type: boolean
+                    quantidade:
+                      type: integer
+                    totalRecebido:
+                      type: number
+                    percentualTotal:
+                      type: number
+                    financiamentoColetivo:
+                      type: string
+                      format: nullable
   /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/lista:
     get:
       tags:
@@ -973,8 +1064,14 @@ paths:
       summary: Receitas do prestador (lista detalhada)
       description: >
         Receitas item a item (doador, CPF/CNPJ, data, nº do recibo eleitoral,
-        valor, espécie e fonte do recurso). Schema CONFIRMADO em 21/08/2026
-        por teste direto: também é um ARRAY direto, com paginação real.
+        valor, espécie e fonte do recurso). Visão acessada pelo ícone de
+        lista na UI. Schema CONFIRMADO em 21/08/2026 por teste direto:
+        também é um ARRAY direto. CORREÇÃO sobre paginação (22/08/2026):
+        assim como em `/rank`, o parâmetro `pagina` NÃO pagina de verdade
+        — testado com candidato de 533 receitas, sempre retorna tudo em
+        `pagina<=1` e vazio para `pagina>=2`. Ver também a nota sobre o
+        parâmetro `idCandidato` em `/rank` (mesmo comportamento aqui: é
+        na verdade o `idUltimaEntrega`).
       operationId: receitasLista
       parameters:
       - name: idEleicao
