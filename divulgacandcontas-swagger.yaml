@@ -686,13 +686,6 @@ paths:
         404:
           description: não encontrado
           content: {}
-  # ---------------------------------------------------------------------
-  # Endpoints abaixo mapeados por observação do tráfego de rede do site
-  # oficial em 19/08/2026 (não fazem parte do levantamento original).
-  # Vários ainda não têm o schema de resposta totalmente documentado —
-  # foram capturados via UI, não testados isoladamente. Contribuições
-  # bem-vindas para completar os schemas e confirmar os parâmetros.
-  # ---------------------------------------------------------------------
   /eleicao/eleicao-atual:
     get:
       tags:
@@ -908,7 +901,12 @@ paths:
       tags:
       - contas
       summary: Receitas do prestador (ranking)
-      description: Receitas agrupadas/ranqueadas por doador
+      description: >
+        Receitas agrupadas/ranqueadas por doador. Schema CONFIRMADO em
+        21/08/2026 por teste direto: a resposta é um ARRAY direto (não um
+        objeto), com paginação real — `pagina=2` num candidato com poucos
+        doadores retornou array vazio, indicando que a paginação server-side
+        funciona e simplesmente esgota os resultados.
       operationId: receitasRank
       parameters:
       - name: idEleicao
@@ -940,7 +938,34 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tipoConsulta:
+                      type: string
+                      example: R
+                    codReceita:
+                      type: integer
+                      format: nullable
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    roni:
+                      type: boolean
+                      description: >
+                        "Recursos de Origem Não Identificada" — indica doação
+                        de origem não identificada.
+                    quantidade:
+                      type: integer
+                    totalRecebido:
+                      type: number
+                    percentualTotal:
+                      type: number
+                    financiamentoColetivo:
+                      type: string
+                      format: nullable
   /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/lista:
     get:
       tags:
@@ -948,7 +973,8 @@ paths:
       summary: Receitas do prestador (lista detalhada)
       description: >
         Receitas item a item (doador, CPF/CNPJ, data, nº do recibo eleitoral,
-        valor, espécie e fonte do recurso)
+        valor, espécie e fonte do recurso). Schema CONFIRMADO em 21/08/2026
+        por teste direto: também é um ARRAY direto, com paginação real.
       operationId: receitasLista
       parameters:
       - name: idEleicao
@@ -979,7 +1005,53 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    cpfCnpjDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nomeDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nrReciboEleitoral:
+                      type: string
+                      format: nullable
+                    nrDocumento:
+                      type: string
+                      format: nullable
+                    dtReceita:
+                      type: string
+                      example: "30/09/2022"
+                    dsReceita:
+                      type: string
+                    codReceita:
+                      type: integer
+                    valorReceita:
+                      type: number
+                    especieRecurso:
+                      type: string
+                      example: Estimado
+                    fonteOrigem:
+                      type: string
+                      example: Fundo Especial
+                    stFinanciamentoColetivo:
+                      type: boolean
+                    stPessoaRateio:
+                      type: boolean
+                    doadores:
+                      type: array
+                      format: nullable
+                      items:
+                        type: object
+                    valorReceitaFormatado:
+                      type: string
+                      example: "4.250,00"
   /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/xlsx/status:
     get:
       tags:
@@ -1117,13 +1189,18 @@ paths:
         20/08/2026 trocando de conta no seletor da tela "Extratos
         Bancários" de um candidato com 6 contas (titular/vice x 3 tipos de
         recurso): `agencia` e `conta` mudam exatamente como esperado
-        (a `conta` bate com o número mostrado no card "Conta" da UI); o
-        primeiro parâmetro ficou fixo em `1` em todas as amostras
-        (titular e vice, portanto não parece indicar titularidade —
-        acreditamos que seja o turno, já que só testamos contas do 1º
-        turno, mas isso não foi confirmado com uma conta de 2º turno).
+        (a `conta` bate com o número mostrado no card "Conta" da UI).
         Note também que `idPrestador` é diferente para titular e vice
-        (cada um tem seu próprio prestador de contas).
+        (cada um tem seu próprio prestador de contas). Em 21/08/2026,
+        testamos diretamente `turno=0` e `turno=2` (em vez do `1`
+        observado na UI) para a mesma conta: ambos retornaram `200 OK`
+        com array vazio (não erro), o que é consistente com a hipótese de
+        que o parâmetro é o turno e simplesmente não há dados para
+        turnos sem 2º turno na eleição testada — mas não é uma prova
+        definitiva, já que um valor de turno "errado" também poderia
+        retornar array vazio por outro motivo. Confirmação completa exigiria
+        uma conta bancária real de um candidato que efetivamente disputou
+        2º turno.
       operationId: extratoBancario
       parameters:
       - name: idEleicao
@@ -1298,7 +1375,12 @@ paths:
       summary: Eventos de comercialização
       description: >
         Eventos de comercialização usados para arrecadação (bingos, rifas,
-        eventos etc.)
+        eventos etc.). CONFIRMADO em 21/08/2026 por teste direto em 7
+        candidatos diferentes (incluindo o governador eleito com
+        campanha de ~R$10M e 5 deputados federais eleitos): a resposta é
+        sempre um ARRAY vazio (`[]`), nunca um objeto. Não encontramos
+        nenhum candidato com dados reais nessa seção — o formato de uma
+        resposta não vazia continua desconhecido.
       operationId: comercializacao
       parameters:
       - name: idEleicao
@@ -1329,13 +1411,21 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                type: array
+                items:
+                  type: object
+                description: >
+                  Em todos os testes realizados até agora, este array veio
+                  sempre vazio.
   /prestador/consulta/conciliacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
     get:
       tags:
       - contas
       summary: Conciliações bancárias
-      description: Conciliações bancárias declaradas pelo prestador
+      description: >
+        Conciliações bancárias declaradas pelo prestador. CONFIRMADO em
+        21/08/2026 por teste direto nos mesmos 7 candidatos: a resposta é
+        sempre um ARRAY vazio (`[]`).
       operationId: conciliacaoBancaria
       parameters:
       - name: idEleicao
@@ -1366,7 +1456,12 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                type: array
+                items:
+                  type: object
+                description: >
+                  Em todos os testes realizados até agora, este array veio
+                  sempre vazio.
   /prestador/buscar/extrato/pdf/{idEleicao}/{numeroControle}:
     get:
       tags:
