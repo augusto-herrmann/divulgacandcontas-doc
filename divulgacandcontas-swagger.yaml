@@ -22,6 +22,10 @@ tags:
   description: Eleições
 - name: eleicoes-suplementares
   description: Eleições suplementares
+- name: atas
+  description: Atas de convenção
+- name: sistema
+  description: Metadados do sistema
 paths:
   /candidatura/listar/{ano}/{municipio}/{eleicao}/{cargo}/candidatos:
     get:
@@ -676,6 +680,685 @@ paths:
         404:
           description: não encontrado
           content: {}
+  /eleicao/eleicao-atual:
+    get:
+      tags:
+      - eleicoes
+      summary: Eleição atual
+      description: Dados gerais (nome, ano, abrangência) da eleição informada
+      operationId: eleicaoAtual
+      parameters:
+      - name: idEleicao
+        in: query
+        description: Id da eleição
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Eleição'
+  /eleicao/buscar/{uf}/{idEleicao}/municipios:
+    get:
+      tags:
+      - eleicoes
+      summary: Municípios da UF
+      description: Lista de municípios de uma UF para a eleição
+      operationId: buscarMunicipiosDaUf
+      parameters:
+      - name: uf
+        in: path
+        description: Sigla da unidade federativa
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: idEleicao
+        in: path
+        description: Id da eleição
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /eleicao/{idEleicao}/ues/{uf}/cargos/{cargo}/partidos:
+    get:
+      tags:
+      - eleicoes
+      summary: Partidos por cargo/UF
+      description: Partidos que concorrem a um cargo numa UF, na eleição
+      operationId: partidosPorCargoUf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: cargo
+        in: path
+        description: Código do cargo
+        required: true
+        schema:
+          type: integer
+        example: 6
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /eleicao/{idEleicao}/{uf}/{cargo}/resultadoDesatualizado:
+    get:
+      tags:
+      - eleicoes
+      summary: Aviso de resultado desatualizado
+      description: >
+        Indica se o resultado eleitoral exibido para o cargo/UF está
+        desatualizado. Schema de resposta não confirmado.
+      operationId: resultadoDesatualizado
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: cargo
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 6
+      responses:
+        200:
+          description: OK
+          content: {}
+  /eleicao/replicacaoDivulga/{ano}/ano:
+    get:
+      tags:
+      - eleicoes
+      summary: Replicação de divulgação do ano
+      description: >
+        Chamado ao trocar de eleição no menu. Significado exato do retorno
+        não confirmado.
+      operationId: replicacaoDivulgaAno
+      parameters:
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2026
+      responses:
+        200:
+          description: OK
+          content: {}
+  /sistema:
+    get:
+      tags:
+      - sistema
+      summary: Metadados do sistema
+      description: >
+        Informações gerais do sistema (chamado em praticamente toda
+        navegação). Schema de resposta não confirmado.
+      operationId: sistema
+      responses:
+        200:
+          description: OK
+          content: {}
+  /arquivo/img/{idEleicao}/{idCandidato}/{uf}:
+    servers:
+    - url: https://divulgacandcontas.tse.jus.br/divulga/rest
+    get:
+      tags:
+      - candidaturas
+      summary: Foto do candidato
+      description: >
+        Foto oficial do candidato. Observe que este endpoint está sob
+        `/divulga/rest/`, sem o segmento `/v1/` usado pelos demais.
+      operationId: fotoCandidato
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK (imagem binária)
+          content:
+            image/*: {}
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/rank:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (ranking)
+      description: Receitas agrupadas/ranqueadas por doador
+      operationId: receitasRank
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        description: Id interno do prestador de contas (obtido em `/prestador/consulta/...`)
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/lista:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (lista detalhada)
+      description: >
+        Receitas item a item (doador, CPF/CNPJ, data, nº do recibo eleitoral,
+        valor, espécie e fonte do recurso)
+      operationId: receitasLista
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/xlsx/status:
+    get:
+      tags:
+      - contas
+      summary: Status de geração do Excel de receitas
+      description: >
+        A UI faz polling neste endpoint enquanto o Excel de receitas é
+        gerado de forma assíncrona. Não identificamos ainda a URL de
+        download servida quando o status indica "pronto".
+      operationId: receitasXlsxStatus
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/despesas/{idEleicao}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Despesas do prestador
+      description: >
+        Despesas do candidato. Pelo padrão observado em receitas, é
+        provável que também aceite as variantes `/rank`, `/lista?pagina=`
+        e `/xlsx/status` — não confirmado ainda (o candidato usado no
+        levantamento não tinha despesas detalhadas suficientes).
+      operationId: despesas
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/extrato/{idEleicao}/{ano}/{idPrestador}/{p1}/{p2}/{p3}:
+    get:
+      tags:
+      - contas
+      summary: Extrato bancário
+      description: >
+        Extrato bancário do prestador. O significado exato de p1/p2/p3
+        (possivelmente conta/agência/sequencial) não foi confirmado —
+        precisa de mais amostras.
+      operationId: extratoBancario
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: p1
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: p2
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: p3
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/nfes/{idEleicao}/{ano}/{idPrestador}:
+    get:
+      tags:
+      - contas
+      summary: Notas fiscais eletrônicas
+      description: Notas fiscais eletrônicas vinculadas à prestação de contas
+      operationId: notasFiscais
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/comercializacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Eventos de comercialização
+      description: >
+        Eventos de comercialização usados para arrecadação (bingos, rifas,
+        eventos etc.)
+      operationId: comercializacao
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/conciliacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Conciliações bancárias
+      description: Conciliações bancárias declaradas pelo prestador
+      operationId: conciliacaoBancaria
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/buscar/extrato/pdf/{idEleicao}/{numeroControle}:
+    get:
+      tags:
+      - contas
+      summary: PDF do extrato de prestação de contas
+      description: >
+        PDF do extrato de uma entrega específica. O `numeroControle` vem do
+        histórico de entregas retornado por `/prestador/consulta/...`
+        (campo `numeroControle`).
+      operationId: extratoPdf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: numeroControle
+        in: path
+        required: true
+        schema:
+          type: string
+        example: "044220600000PA1705131"
+      responses:
+        200:
+          description: OK (PDF binário)
+          content:
+            application/pdf: {}
+  /ata/ordinarias:
+    get:
+      tags:
+      - atas
+      summary: Lista de atas (home)
+      description: Lista de atas de convenção, chamada na página inicial
+      operationId: ataOrdinarias
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /ata/ordinariasAta:
+    get:
+      tags:
+      - atas
+      summary: Lista de atas (tela de atas)
+      description: Lista de atas de convenção, chamada na tela "Atas de Convenção"
+      operationId: ataOrdinariasAta
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /ata/estados:
+    get:
+      tags:
+      - atas
+      summary: UFs com atas
+      description: UFs disponíveis para consulta de atas
+      operationId: ataEstados
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /ata/uf/{idEleicao}:
+    get:
+      tags:
+      - atas
+      summary: Atas por UF
+      description: Atas por UF, para a eleição
+      operationId: ataUf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /ata/municipios/{uf}/{idEleicao}:
+    get:
+      tags:
+      - atas
+      summary: Municípios com atas
+      description: Municípios com atas na UF, para a eleição
+      operationId: ataMunicipios
+      parameters:
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /ata/municipioAta/{idEleicao}/{uf}:
+    get:
+      tags:
+      - atas
+      summary: Atas municipais da UF
+      description: Atas municipais da UF, para a eleição
+      operationId: ataMunicipioAta
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /ata/partidoFederal/{idEleicao}/{uf}/uf:
+    get:
+      tags:
+      - atas
+      summary: Atas por partido/federação na UF
+      description: Atas por partido/federação na UF, para a eleição
+      operationId: ataPartidoFederal
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
 components:
   schemas:
     Candidato:
