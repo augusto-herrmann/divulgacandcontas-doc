@@ -22,6 +22,10 @@ tags:
   description: Eleições
 - name: eleicoes-suplementares
   description: Eleições suplementares
+- name: atas
+  description: Atas de convenção
+- name: sistema
+  description: Metadados do sistema
 paths:
   /candidatura/listar/{ano}/{municipio}/{eleicao}/{cargo}/candidatos:
     get:
@@ -374,6 +378,12 @@ paths:
                     format: nullable
                   idPrestador:
                     type: string
+                  tpPrestador:
+                    type: string
+                    description: >
+                      Tipo de prestador. Campo descoberto por teste direto
+                      da URL em 21/08/2026 — não estava no levantamento
+                      original.
                   idPrestadorVice:
                     type: string
                   idUltimaEntrega:
@@ -676,6 +686,1229 @@ paths:
         404:
           description: não encontrado
           content: {}
+  /eleicao/eleicao-atual:
+    get:
+      tags:
+      - eleicoes
+      summary: Eleição atual
+      description: Dados gerais (nome, ano, abrangência) da eleição informada
+      operationId: eleicaoAtual
+      parameters:
+      - name: idEleicao
+        in: query
+        description: Id da eleição
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Eleição'
+  /eleicao/buscar/{uf}/{idEleicao}/municipios:
+    get:
+      tags:
+      - eleicoes
+      summary: Municípios da UF
+      description: >
+        Lista de municípios de uma UF para a eleição. CONFIRMADO em
+        21/08/2026 por teste direto: para eleições de abrangência federal
+        (ex.: governador PA 2022) retorna um array VAZIO — o endpoint
+        parece só devolver dados reais para eleições municipais.
+      operationId: buscarMunicipiosDaUf
+      parameters:
+      - name: uf
+        in: path
+        description: Sigla da unidade federativa
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: idEleicao
+        in: path
+        description: Id da eleição
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /eleicao/{idEleicao}/ues/{uf}/cargos/{cargo}/partidos:
+    get:
+      tags:
+      - eleicoes
+      summary: Partidos por cargo/UF
+      description: Partidos que concorrem a um cargo numa UF, na eleição
+      operationId: partidosPorCargoUf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: cargo
+        in: path
+        description: Código do cargo
+        required: true
+        schema:
+          type: integer
+        example: 6
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /eleicao/{idEleicao}/{uf}/{cargo}/resultadoDesatualizado:
+    get:
+      tags:
+      - eleicoes
+      summary: Aviso de resultado desatualizado
+      description: >
+        Indica se o resultado eleitoral exibido para o cargo/UF está
+        desatualizado. CONFIRMADO em 21/08/2026: o corpo da resposta
+        vem vazio (sem JSON) — provavelmente o sinal está apenas no
+        status HTTP (200 = ok) ou em um header, não em conteúdo.
+      operationId: resultadoDesatualizado
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: cargo
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 6
+      responses:
+        200:
+          description: OK
+          content: {}
+  /eleicao/replicacaoDivulga/{ano}/ano:
+    get:
+      tags:
+      - eleicoes
+      summary: Replicação de divulgação do ano
+      description: >
+        Chamado ao trocar de eleição no menu. CORRIGIDO em 21/08/2026 por
+        teste direto: NÃO é uma flag booleana como se supunha antes — o
+        retorno é um número inteiro representando um timestamp em
+        milissegundos (epoch), ex.: `1787169000000`.
+      operationId: replicacaoDivulgaAno
+      parameters:
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2026
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: integer
+                format: int64
+                description: Epoch em milissegundos.
+                example: 1787169000000
+  /sistema:
+    get:
+      tags:
+      - sistema
+      summary: Metadados do sistema
+      description: >
+        Informações gerais do sistema (chamado em praticamente toda
+        navegação). Schema confirmado por teste direto em 21/08/2026.
+      operationId: sistema
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                description: >
+                  Objeto com metadados gerais do sistema (versão, parâmetros
+                  de configuração). Estrutura completa ainda não documentada
+                  campo a campo — contribuições bem-vindas.
+  /arquivo/img/{idEleicao}/{idCandidato}/{uf}:
+    servers:
+    - url: https://divulgacandcontas.tse.jus.br/divulga/rest
+    get:
+      tags:
+      - candidaturas
+      summary: Foto do candidato
+      description: >
+        Foto oficial do candidato. Observe que este endpoint está sob
+        `/divulga/rest/`, sem o segmento `/v1/` usado pelos demais.
+      operationId: fotoCandidato
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK (imagem binária)
+          content:
+            image/*: {}
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/rank:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (ranking)
+      description: >
+        Receitas agrupadas/ranqueadas por doador (visão padrão, ícone de
+        estrela na UI — mostra percentual de participação de cada doador
+        no total). Schema CONFIRMADO em 21/08/2026 por teste direto: a
+        resposta é um ARRAY direto (não um objeto). CORREÇÃO IMPORTANTE
+        sobre paginação (22/08/2026): o parâmetro `pagina` NÃO implementa
+        paginação real. Testamos com candidatos de 10, 76, 117 e 533
+        receitas — em todos os casos `pagina=1` (e também `pagina=0` e a
+        chamada sem o parâmetro) retornam o dataset COMPLETO de uma vez,
+        e qualquer valor `pagina>=2` retorna sempre array vazio. Ou seja,
+        na prática não existe paginação: o endpoint sempre devolve tudo.
+      operationId: receitasRank
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        description: Id interno do prestador de contas (obtido em `/prestador/consulta/...`)
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: >
+          Apesar do nome, NÃO é o campo `idCandidato` retornado por
+          `/prestador/consulta/...` (que é o mesmo id longo da URL do
+          candidato). É o campo `idUltimaEntrega` daquela resposta — um
+          id numérico menor (ex.: `4635163`), específico da última
+          entrega de prestação de contas. Confirmado por teste direto em
+          22/08/2026 comparando os dois valores em vários candidatos.
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        description: >
+          Aceito pela API mas sem efeito real de paginação — ver nota em
+          `description` acima. Qualquer valor >= 2 retorna array vazio;
+          0, 1 ou omitido retornam o dataset completo.
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tipoConsulta:
+                      type: string
+                      example: R
+                    codReceita:
+                      type: integer
+                      format: nullable
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    roni:
+                      type: boolean
+                      description: >
+                        "Recursos de Origem Não Identificada" — indica doação
+                        de origem não identificada.
+                    quantidade:
+                      type: integer
+                    totalRecebido:
+                      type: number
+                    percentualTotal:
+                      type: number
+                    financiamentoColetivo:
+                      type: string
+                      format: nullable
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/alfabetico:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (ordem alfabética por doador)
+      description: >
+        ENDPOINT NOVO, descoberto em 22/08/2026 por teste direto (não
+        estava mapeado nas rodadas anteriores). É acessado pelo ícone de
+        ordenação (setas ↑↓) ao lado de "Exportar" na tela de receitas —
+        mesmo schema de resposta do `/rank` (mesmos campos, incluindo
+        `percentualTotal`), mas ordenado alfabeticamente pelo nome do
+        doador em vez de por valor recebido. Confirma que a UI não tem
+        filtros de data/tipo — o que existem são 3 visões alternativas
+        dos mesmos dados: `/rank` (por valor, ícone de estrela — visão
+        padrão), `/alfabetico` (por nome, ícone de ordenação) e `/lista`
+        (item a item, ícone de lista). Mesma ressalva de paginação
+        (`pagina` sem efeito real) e de nomenclatura do parâmetro
+        `idCandidato` (na verdade é o `idUltimaEntrega`) que os outros
+        dois endpoints de receitas.
+      operationId: receitasAlfabetico
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `/rank`.
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tipoConsulta:
+                      type: string
+                      example: R
+                    codReceita:
+                      type: integer
+                      format: nullable
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    roni:
+                      type: boolean
+                    quantidade:
+                      type: integer
+                    totalRecebido:
+                      type: number
+                    percentualTotal:
+                      type: number
+                    financiamentoColetivo:
+                      type: string
+                      format: nullable
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/lista:
+    get:
+      tags:
+      - contas
+      summary: Receitas do prestador (lista detalhada)
+      description: >
+        Receitas item a item (doador, CPF/CNPJ, data, nº do recibo eleitoral,
+        valor, espécie e fonte do recurso). Visão acessada pelo ícone de
+        lista na UI. Schema CONFIRMADO em 21/08/2026 por teste direto:
+        também é um ARRAY direto. CORREÇÃO sobre paginação (22/08/2026):
+        assim como em `/rank`, o parâmetro `pagina` NÃO pagina de verdade
+        — testado com candidato de 533 receitas, sempre retorna tudo em
+        `pagina<=1` e vazio para `pagina>=2`. Ver também a nota sobre o
+        parâmetro `idCandidato` em `/rank` (mesmo comportamento aqui: é
+        na verdade o `idUltimaEntrega`).
+      operationId: receitasLista
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 1
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cpfCnpjDoador:
+                      type: string
+                    nomeDoador:
+                      type: string
+                    cpfCnpjDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nomeDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nrReciboEleitoral:
+                      type: string
+                      format: nullable
+                    nrDocumento:
+                      type: string
+                      format: nullable
+                    dtReceita:
+                      type: string
+                      example: "30/09/2022"
+                    dsReceita:
+                      type: string
+                    codReceita:
+                      type: integer
+                    valorReceita:
+                      type: number
+                    especieRecurso:
+                      type: string
+                      example: Estimado
+                    fonteOrigem:
+                      type: string
+                      example: Fundo Especial
+                    stFinanciamentoColetivo:
+                      type: boolean
+                    stPessoaRateio:
+                      type: boolean
+                    doadores:
+                      type: array
+                      format: nullable
+                      items:
+                        type: object
+                    valorReceitaFormatado:
+                      type: string
+                      example: "4.250,00"
+  /prestador/consulta/receitas/{idEleicao}/{idPrestador}/{idCandidato}/xlsx/status:
+    get:
+      tags:
+      - contas
+      summary: Status de geração do Excel de receitas
+      description: >
+        A UI faz polling neste endpoint (a cada ~2s) enquanto o Excel de
+        receitas é gerado de forma assíncrona. Retorna um array de string,
+        ex.: `["GERANDO"]`. TESTADO EXAUSTIVAMENTE em 20-21/08/2026 (UI e
+        chamadas diretas, em candidatos de campanha grande e pequena): o
+        status nunca saiu de "GERANDO", mesmo aguardando bem mais que os
+        alguns segundos normalmente necessários. Testamos também: POST
+        neste mesmo endpoint (405 Method Not Allowed), `GET .../xlsx`
+        sem `/status` (404), `.../xlsx/gerar` (404) e `.../xlsx/download`
+        (404). Não há, aparentemente, nenhuma chamada de "iniciar geração"
+        separada sendo perdida — o comportamento observado é consistente
+        com uma funcionalidade quebrada/travada no próprio site oficial
+        (o botão de exportar parece não funcionar em produção no momento
+        deste levantamento). Não localizamos a URL final de download.
+      operationId: receitasXlsxStatus
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /prestador/consulta/despesas/{idEleicao}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Despesas do prestador
+      description: >
+        Despesas do candidato, retornadas de uma só vez (sem paginação),
+        já com todos os lançamentos. CONFIRMADO em 20/08/2026 com um
+        candidato de campanha grande (>1800 lançamentos): ao contrário de
+        receitas, despesas NÃO tem endpoints separados `/rank` e
+        `/lista?pagina=` — a UI alterna entre visão agrupada por
+        fornecedor e visão item a item reordenando os mesmos dados no
+        cliente, sem nova chamada de rede. O botão "Exportar" também não
+        dispara nenhuma chamada de rede nesta tela (provavelmente gera o
+        xlsx no próprio navegador a partir dos dados já carregados,
+        diferente de receitas).
+      operationId: despesas
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: >
+          Apesar do nome, NÃO é o campo `idCandidato` retornado por
+          `/prestador/consulta/...` (id longo, igual ao da URL do
+          candidato) — é o campo `idUltimaEntrega` daquela resposta.
+          CONFIRMADO em 22/08/2026 por teste direto: usar o id longo
+          retorna `200 OK` com array vazio (sem erro aparente, o que
+          pode confundir); usar o `idUltimaEntrega` retorna os dados
+          reais. Mesmo comportamento dos endpoints de receitas
+          (`/rank`, `/lista`, `/alfabetico`).
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: >
+            OK. CORRIGIDO em 21/08/2026 por teste direto da URL (sem UI):
+            o endpoint devolve um ARRAY de despesas diretamente (não um
+            objeto com `totalBrutoRecebido`/`itens` como se supunha antes).
+            Os nomes de campo abaixo foram confirmados no JSON real.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cpfCnpjFornecedor:
+                      type: string
+                    nomeFornecedor:
+                      type: string
+                    cpfCnpjDoadorOriginario:
+                      type: string
+                      format: nullable
+                    nomeDoadorOriginario:
+                      type: string
+                      format: nullable
+                    numeroRecibo:
+                      type: string
+                      format: nullable
+                    numeroDocumento:
+                      type: string
+                    valor:
+                      type: number
+                    data:
+                      type: string
+                    especieRecurso:
+                      type: string
+                    tipoDespesa:
+                      type: string
+                    descricaoDespesa:
+                      type: string
+                    especieDocumento:
+                      type: string
+                    beneficiadoContratante:
+                      type: string
+                      description: "\"Titular\" ou \"Vice\" — nome de campo correto (não `beneficiarioContratante`)."
+                    docFornecedor:
+                      type: string
+                      format: nullable
+                    quantidade:
+                      type: integer
+  /prestador/consulta/extrato/{idEleicao}/{ano}/{idPrestador}/{turno}/{agencia}/{conta}:
+    get:
+      tags:
+      - contas
+      summary: Extrato bancário
+      description: >
+        Extrato de uma conta bancária de campanha. CONFIRMADO em
+        20/08/2026 trocando de conta no seletor da tela "Extratos
+        Bancários" de um candidato com 6 contas (titular/vice x 3 tipos de
+        recurso): `agencia` e `conta` mudam exatamente como esperado
+        (a `conta` bate com o número mostrado no card "Conta" da UI).
+        Note também que `idPrestador` é diferente para titular e vice
+        (cada um tem seu próprio prestador de contas). Em 21/08/2026,
+        testamos diretamente `turno=0` e `turno=2` (em vez do `1`
+        observado na UI) para a mesma conta: ambos retornaram `200 OK`
+        com array vazio (não erro), o que é consistente com a hipótese de
+        que o parâmetro é o turno e simplesmente não há dados para
+        turnos sem 2º turno na eleição testada — mas não é uma prova
+        definitiva, já que um valor de turno "errado" também poderia
+        retornar array vazio por outro motivo. Confirmação completa exigiria
+        uma conta bancária real de um candidato que efetivamente disputou
+        2º turno.
+      operationId: extratoBancario
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: turno
+        in: path
+        description: >
+          Observado sempre como `1` nas amostras coletadas — hipótese não
+          confirmada de que representa o turno da eleição.
+        required: true
+        schema:
+          type: integer
+        example: 1
+      - name: agencia
+        in: path
+        required: true
+        schema:
+          type: string
+        example: "2946"
+      - name: conta
+        in: path
+        required: true
+        schema:
+          type: string
+        example: "768472"
+      responses:
+        200:
+          description: >
+            OK. CORRIGIDO em 21/08/2026 por teste direto da URL (sem UI):
+            o endpoint devolve um ARRAY de lançamentos diretamente, e não
+            um objeto com metadados da conta (banco/agência/conta/saldo)
+            envolvendo a lista, como se supunha antes — esses metadados
+            não aparecem na resposta (já são conhecidos pelos parâmetros
+            da própria URL).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    dtLancamento:
+                      type: string
+                    historico:
+                      type: string
+                    operacao:
+                      type: string
+                    numeroDocumento:
+                      type: string
+                      format: nullable
+                    cpfCnpjContraparte:
+                      type: string
+                      format: nullable
+                    nomeContraparte:
+                      type: string
+                      format: nullable
+                    tipoLancamento:
+                      type: string
+                      description: "Ex.: crédito/débito."
+                    valorLancamento:
+                      type: number
+                    nomeBancoContraparte:
+                      type: string
+                      format: nullable
+                    numeroBancoContraparte:
+                      type: string
+                      format: nullable
+                    agenciaContraparte:
+                      type: string
+                      format: nullable
+                    contaContraparte:
+                      type: string
+                      format: nullable
+  /prestador/consulta/nfes/{idEleicao}/{ano}/{idPrestador}:
+    get:
+      tags:
+      - contas
+      summary: Notas fiscais eletrônicas
+      description: >
+        Notas fiscais eletrônicas vinculadas à prestação de contas. Schema
+        CORRIGIDO em 21/08/2026 por teste direto da URL: os nomes de campo
+        reais são diferentes dos observados via UI em 20/08/2026 (ex.:
+        `nmEmitente` em vez de `nomeEmitente`, `naturezaOp` em vez de
+        `naturezaOperacao`, `numeroNf` em vez de `numeroNF`, `dsUe` em vez
+        de `ueLocal`, sem campo `contratante`). Também foram descobertos
+        dois campos ausentes na versão anterior: `chaveAcesso` (chave de
+        acesso da NFe) e `link` (URL externa para o portal de verificação
+        de NFSe do município emissor).
+      operationId: notasFiscais
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cnpjEmitente:
+                      type: string
+                    nmEmitente:
+                      type: string
+                    naturezaOp:
+                      type: string
+                    modelo:
+                      type: string
+                    dataEmissao:
+                      type: integer
+                      format: int64
+                      description: Epoch em milissegundos (não string formatada).
+                    numeroNf:
+                      type: string
+                    numeroSerie:
+                      type: string
+                      format: nullable
+                    valor:
+                      type: number
+                    ue:
+                      type: string
+                    unidadeArrecadadora:
+                      type: string
+                    dsUe:
+                      type: string
+                    chaveAcesso:
+                      type: string
+                      description: Chave de acesso da NFe.
+                    link:
+                      type: string
+                      description: >
+                        URL externa para o portal de verificação de NFSe da
+                        prefeitura/município emissor (fora do domínio do TSE).
+                    tipoNota:
+                      type: string
+  /prestador/consulta/comercializacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Eventos de comercialização
+      description: >
+        Eventos de comercialização usados para arrecadação (bingos, rifas,
+        jantares, eventos etc.). Vazio na maioria dos candidatos (raro ter
+        esse tipo de arrecadação), mas SCHEMA CONFIRMADO em 22/08/2026 com
+        um caso real: Eduardo Leite (governador RS, 2022), que teve um
+        "Jantar de Arrecadação da Campanha" registrado. IMPORTANTE: o
+        parâmetro `idCandidato` da URL é na verdade o `idUltimaEntrega` de
+        `/prestador/consulta/...` (mesma ressalva das receitas/despesas) —
+        usar o id longo por engano faz o endpoint parecer sempre vazio.
+      operationId: comercializacao
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `description` acima.
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    nomeEvento:
+                      type: string
+                      example: JANTAR DE ARRECADAÇÃO DA CAMPANHA
+                    localEvento:
+                      type: string
+                    dtInicio:
+                      type: string
+                      example: "25/10/2022 00:00"
+                    dtFim:
+                      type: string
+                      example: "25/10/2022 00:00"
+                    valorReceita:
+                      type: number
+                    valorDespesa:
+                      type: number
+  /prestador/consulta/conciliacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
+    get:
+      tags:
+      - contas
+      summary: Conciliações bancárias
+      description: >
+        Conciliações bancárias declaradas pelo prestador. Vazio na maioria
+        dos candidatos, mas SCHEMA CONFIRMADO em 22/08/2026 com um caso
+        real: Léo Périclès (candidato a presidente, 2022), com uma
+        conciliação bancária registrada. Mesma ressalva de `idCandidato`
+        (na verdade `idUltimaEntrega`) das receitas/despesas/comercialização.
+      operationId: conciliacaoBancaria
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: ano
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2022
+      - name: idPrestador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: idCandidato
+        in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `description` acima.
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    nomeBanco:
+                      type: string
+                    numeroBanco:
+                      type: string
+                    numeroAgencia:
+                      type: string
+                    numeroConta:
+                      type: string
+                    nomeExibicao:
+                      type: string
+                      example: "Caixa Econômica Federal - cc: 6382-3"
+                    dataConciliacao:
+                      type: integer
+                      format: int64
+                      description: Epoch em milissegundos.
+                    valorConciliacao:
+                      type: number
+                    detalhamento:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          descricaoDebitoCredito:
+                            type: string
+                            example: Crédito
+                          valorDebitoCredito:
+                            type: number
+                          descricaoLancamento:
+                            type: string
+                            example: "ENVIO TED "
+  /prestador/buscar/extrato/pdf/{idEleicao}/{numeroControle}:
+    get:
+      tags:
+      - contas
+      summary: PDF do extrato de prestação de contas
+      description: >
+        PDF do extrato de uma entrega específica. O `numeroControle` vem do
+        histórico de entregas retornado por `/prestador/consulta/...`
+        (campo `numeroControle`).
+      operationId: extratoPdf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: numeroControle
+        in: path
+        required: true
+        schema:
+          type: string
+        example: "044220600000PA1705131"
+      responses:
+        200:
+          description: OK (PDF binário)
+          content:
+            application/pdf: {}
+  /ata/ordinarias:
+    get:
+      tags:
+      - atas
+      summary: Lista de atas (home)
+      description: >
+        Lista de eleições disponíveis para consulta de atas, chamada na
+        página inicial. CORRIGIDO em 22/08/2026 por teste direto: o
+        schema de cada item é o MESMO objeto `Eleição` usado em
+        `/eleicao/ordinarias` (id, ano, nomeEleicao, tipoAbrangencia,
+        dataEleicao etc.) — não é um objeto específico de "ata".
+      operationId: ataOrdinarias
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Eleição'
+  /ata/ordinariasAta:
+    get:
+      tags:
+      - atas
+      summary: Lista de atas (tela de atas)
+      description: >
+        Lista de eleições disponíveis, chamada na tela "Atas de
+        Convenção". Mesmo schema de `/ata/ordinarias` (objeto `Eleição`).
+      operationId: ataOrdinariasAta
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Eleição'
+  /ata/estados:
+    get:
+      tags:
+      - atas
+      summary: UFs com atas
+      description: UFs disponíveis para consulta de atas
+      operationId: ataEstados
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /ata/uf/{idEleicao}:
+    get:
+      tags:
+      - atas
+      summary: Atas por UF
+      description: >
+        UFs que têm atas registradas para a eleição informada. CORRIGIDO
+        em 22/08/2026 por teste direto: o retorno é um ARRAY DE STRINGS
+        (siglas de UF, ex.: `["AM","RN","PE",...]`), não um array de
+        objetos como se supunha antes.
+      operationId: ataUf
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["AM", "RN", "PE"]
+  /ata/municipios/{uf}/{idEleicao}:
+    get:
+      tags:
+      - atas
+      summary: Municípios com atas
+      description: >
+        Municípios com atas na UF, para a eleição. CORRIGIDO em
+        22/08/2026 por teste direto: o retorno é um OBJETO (não um
+        array), com uma unidade eleitoral (`estado`) e a lista de
+        municípios dentro dela.
+      operationId: ataMunicipios
+      parameters:
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado:
+                    type: object
+                    description: >
+                      Unidade eleitoral (UF). Mesmo shape retornado em
+                      outros endpoints para "unidade eleitoral" (`sigla`,
+                      `nome`, `codigo`, `capital` etc. — muitos campos
+                      vêm `null` neste contexto).
+                    properties:
+                      sigla:
+                        type: string
+                        example: PA
+                      nome:
+                        type: string
+                        example: PARÁ
+                      capital:
+                        type: boolean
+                      estado:
+                        type: string
+                        format: nullable
+                  municipios:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sigla:
+                          type: string
+                          description: Código do município (ex. "04014").
+                          example: "04014"
+                        nome:
+                          type: string
+                          example: ABAETETUBA
+  /ata/municipioAta/{idEleicao}/{uf}:
+    get:
+      tags:
+      - atas
+      summary: Atas municipais da UF
+      description: >
+        Atas municipais da UF, para a eleição. Testado em 22/08/2026 em
+        7 combinações diferentes de eleição/UF (incluindo eleições
+        municipais e a federal 2026) — sempre retornou array vazio.
+        Schema de uma resposta com dados continua desconhecido; pelo
+        padrão do `/ata/partidoFederal` (mesmo grupo de endpoints),
+        provavelmente é um objeto com `unidadeEleitoralDTO` + lista de
+        atas, mas isso não foi confirmado.
+      operationId: ataMunicipioAta
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                description: Em todos os testes realizados até agora, veio sempre vazio.
+  /ata/partidoFederal/{idEleicao}/{uf}/uf:
+    get:
+      tags:
+      - atas
+      summary: Atas por partido/federação na UF
+      description: >
+        Atas por partido/federação na UF, para a eleição. SCHEMA
+        CONFIRMADO em 22/08/2026 por teste direto (eleição federal 2026,
+        UF Amazonas — com dados reais).
+      operationId: ataPartidoFederal
+      parameters:
+      - name: idEleicao
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 2040602022
+      - name: uf
+        in: path
+        required: true
+        schema:
+          type: string
+        example: PA
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unidadeEleitoralDTO:
+                    type: object
+                    properties:
+                      sigla:
+                        type: string
+                        example: AM
+                      nome:
+                        type: string
+                        example: AMAZONAS
+                      codigo:
+                        type: string
+                        example: AM
+                      capital:
+                        type: boolean
+                      estado:
+                        type: string
+                        example: BRASIL
+                  atas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sqAta:
+                          type: integer
+                          description: Sequencial da ata.
+                        sqEleicao:
+                          type: integer
+                          format: int64
+                        nrPartido:
+                          type: integer
+                        sgPartido:
+                          type: string
+                          example: REPUBLICANOS
+                        nmPartido:
+                          type: string
+                        tpPartido:
+                          type: string
+                          description: "Tipo (ex.: \"P\" = partido)."
+                        urlIsilon:
+                          type: string
+                          format: nullable
+                          description: URL do arquivo da ata, quando disponível.
+                        nmArquivo:
+                          type: string
+                          format: nullable
+                        dtSincronizacao:
+                          type: string
+                          example: "2026-08-14 22:09:04"
+                        tipoAta:
+                          type: string
+                          example: E
+                        uid:
+                          type: string
 components:
   schemas:
     Candidato:
