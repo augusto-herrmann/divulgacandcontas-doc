@@ -1224,6 +1224,15 @@ paths:
           type: string
       - name: idCandidato
         in: path
+        description: >
+          Apesar do nome, NÃO é o campo `idCandidato` retornado por
+          `/prestador/consulta/...` (id longo, igual ao da URL do
+          candidato) — é o campo `idUltimaEntrega` daquela resposta.
+          CONFIRMADO em 22/08/2026 por teste direto: usar o id longo
+          retorna `200 OK` com array vazio (sem erro aparente, o que
+          pode confundir); usar o `idUltimaEntrega` retorna os dados
+          reais. Mesmo comportamento dos endpoints de receitas
+          (`/rank`, `/lista`, `/alfabetico`).
         required: true
         schema:
           type: string
@@ -1472,12 +1481,13 @@ paths:
       summary: Eventos de comercialização
       description: >
         Eventos de comercialização usados para arrecadação (bingos, rifas,
-        eventos etc.). CONFIRMADO em 21/08/2026 por teste direto em 7
-        candidatos diferentes (incluindo o governador eleito com
-        campanha de ~R$10M e 5 deputados federais eleitos): a resposta é
-        sempre um ARRAY vazio (`[]`), nunca um objeto. Não encontramos
-        nenhum candidato com dados reais nessa seção — o formato de uma
-        resposta não vazia continua desconhecido.
+        jantares, eventos etc.). Vazio na maioria dos candidatos (raro ter
+        esse tipo de arrecadação), mas SCHEMA CONFIRMADO em 22/08/2026 com
+        um caso real: Eduardo Leite (governador RS, 2022), que teve um
+        "Jantar de Arrecadação da Campanha" registrado. IMPORTANTE: o
+        parâmetro `idCandidato` da URL é na verdade o `idUltimaEntrega` de
+        `/prestador/consulta/...` (mesma ressalva das receitas/despesas) —
+        usar o id longo por engano faz o endpoint parecer sempre vazio.
       operationId: comercializacao
       parameters:
       - name: idEleicao
@@ -1499,6 +1509,7 @@ paths:
           type: string
       - name: idCandidato
         in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `description` acima.
         required: true
         schema:
           type: string
@@ -1511,18 +1522,33 @@ paths:
                 type: array
                 items:
                   type: object
-                description: >
-                  Em todos os testes realizados até agora, este array veio
-                  sempre vazio.
+                  properties:
+                    nomeEvento:
+                      type: string
+                      example: JANTAR DE ARRECADAÇÃO DA CAMPANHA
+                    localEvento:
+                      type: string
+                    dtInicio:
+                      type: string
+                      example: "25/10/2022 00:00"
+                    dtFim:
+                      type: string
+                      example: "25/10/2022 00:00"
+                    valorReceita:
+                      type: number
+                    valorDespesa:
+                      type: number
   /prestador/consulta/conciliacao/{idEleicao}/{ano}/{idPrestador}/{idCandidato}:
     get:
       tags:
       - contas
       summary: Conciliações bancárias
       description: >
-        Conciliações bancárias declaradas pelo prestador. CONFIRMADO em
-        21/08/2026 por teste direto nos mesmos 7 candidatos: a resposta é
-        sempre um ARRAY vazio (`[]`).
+        Conciliações bancárias declaradas pelo prestador. Vazio na maioria
+        dos candidatos, mas SCHEMA CONFIRMADO em 22/08/2026 com um caso
+        real: Léo Périclès (candidato a presidente, 2022), com uma
+        conciliação bancária registrada. Mesma ressalva de `idCandidato`
+        (na verdade `idUltimaEntrega`) das receitas/despesas/comercialização.
       operationId: conciliacaoBancaria
       parameters:
       - name: idEleicao
@@ -1544,6 +1570,7 @@ paths:
           type: string
       - name: idCandidato
         in: path
+        description: Na verdade o `idUltimaEntrega` — ver nota em `description` acima.
         required: true
         schema:
           type: string
@@ -1556,9 +1583,37 @@ paths:
                 type: array
                 items:
                   type: object
-                description: >
-                  Em todos os testes realizados até agora, este array veio
-                  sempre vazio.
+                  properties:
+                    nomeBanco:
+                      type: string
+                    numeroBanco:
+                      type: string
+                    numeroAgencia:
+                      type: string
+                    numeroConta:
+                      type: string
+                    nomeExibicao:
+                      type: string
+                      example: "Caixa Econômica Federal - cc: 6382-3"
+                    dataConciliacao:
+                      type: integer
+                      format: int64
+                      description: Epoch em milissegundos.
+                    valorConciliacao:
+                      type: number
+                    detalhamento:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          descricaoDebitoCredito:
+                            type: string
+                            example: Crédito
+                          valorDebitoCredito:
+                            type: number
+                          descricaoLancamento:
+                            type: string
+                            example: "ENVIO TED "
   /prestador/buscar/extrato/pdf/{idEleicao}/{numeroControle}:
     get:
       tags:
@@ -1592,7 +1647,12 @@ paths:
       tags:
       - atas
       summary: Lista de atas (home)
-      description: Lista de atas de convenção, chamada na página inicial
+      description: >
+        Lista de eleições disponíveis para consulta de atas, chamada na
+        página inicial. CORRIGIDO em 22/08/2026 por teste direto: o
+        schema de cada item é o MESMO objeto `Eleição` usado em
+        `/eleicao/ordinarias` (id, ano, nomeEleicao, tipoAbrangencia,
+        dataEleicao etc.) — não é um objeto específico de "ata".
       operationId: ataOrdinarias
       responses:
         200:
@@ -1602,13 +1662,15 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
+                  $ref: '#/components/schemas/Eleição'
   /ata/ordinariasAta:
     get:
       tags:
       - atas
       summary: Lista de atas (tela de atas)
-      description: Lista de atas de convenção, chamada na tela "Atas de Convenção"
+      description: >
+        Lista de eleições disponíveis, chamada na tela "Atas de
+        Convenção". Mesmo schema de `/ata/ordinarias` (objeto `Eleição`).
       operationId: ataOrdinariasAta
       responses:
         200:
@@ -1618,7 +1680,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
+                  $ref: '#/components/schemas/Eleição'
   /ata/estados:
     get:
       tags:
@@ -1640,7 +1702,11 @@ paths:
       tags:
       - atas
       summary: Atas por UF
-      description: Atas por UF, para a eleição
+      description: >
+        UFs que têm atas registradas para a eleição informada. CORRIGIDO
+        em 22/08/2026 por teste direto: o retorno é um ARRAY DE STRINGS
+        (siglas de UF, ex.: `["AM","RN","PE",...]`), não um array de
+        objetos como se supunha antes.
       operationId: ataUf
       parameters:
       - name: idEleicao
@@ -1657,13 +1723,18 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
+                  type: string
+                example: ["AM", "RN", "PE"]
   /ata/municipios/{uf}/{idEleicao}:
     get:
       tags:
       - atas
       summary: Municípios com atas
-      description: Municípios com atas na UF, para a eleição
+      description: >
+        Municípios com atas na UF, para a eleição. CORRIGIDO em
+        22/08/2026 por teste direto: o retorno é um OBJETO (não um
+        array), com uma unidade eleitoral (`estado`) e a lista de
+        municípios dentro dela.
       operationId: ataMunicipios
       parameters:
       - name: uf
@@ -1684,15 +1755,52 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
+                type: object
+                properties:
+                  estado:
+                    type: object
+                    description: >
+                      Unidade eleitoral (UF). Mesmo shape retornado em
+                      outros endpoints para "unidade eleitoral" (`sigla`,
+                      `nome`, `codigo`, `capital` etc. — muitos campos
+                      vêm `null` neste contexto).
+                    properties:
+                      sigla:
+                        type: string
+                        example: PA
+                      nome:
+                        type: string
+                        example: PARÁ
+                      capital:
+                        type: boolean
+                      estado:
+                        type: string
+                        format: nullable
+                  municipios:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sigla:
+                          type: string
+                          description: Código do município (ex. "04014").
+                          example: "04014"
+                        nome:
+                          type: string
+                          example: ABAETETUBA
   /ata/municipioAta/{idEleicao}/{uf}:
     get:
       tags:
       - atas
       summary: Atas municipais da UF
-      description: Atas municipais da UF, para a eleição
+      description: >
+        Atas municipais da UF, para a eleição. Testado em 22/08/2026 em
+        7 combinações diferentes de eleição/UF (incluindo eleições
+        municipais e a federal 2026) — sempre retornou array vazio.
+        Schema de uma resposta com dados continua desconhecido; pelo
+        padrão do `/ata/partidoFederal` (mesmo grupo de endpoints),
+        provavelmente é um objeto com `unidadeEleitoralDTO` + lista de
+        atas, mas isso não foi confirmado.
       operationId: ataMunicipioAta
       parameters:
       - name: idEleicao
@@ -1716,12 +1824,16 @@ paths:
                 type: array
                 items:
                   type: object
+                description: Em todos os testes realizados até agora, veio sempre vazio.
   /ata/partidoFederal/{idEleicao}/{uf}/uf:
     get:
       tags:
       - atas
       summary: Atas por partido/federação na UF
-      description: Atas por partido/federação na UF, para a eleição
+      description: >
+        Atas por partido/federação na UF, para a eleição. SCHEMA
+        CONFIRMADO em 22/08/2026 por teste direto (eleição federal 2026,
+        UF Amazonas — com dados reais).
       operationId: ataPartidoFederal
       parameters:
       - name: idEleicao
@@ -1742,9 +1854,61 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
+                type: object
+                properties:
+                  unidadeEleitoralDTO:
+                    type: object
+                    properties:
+                      sigla:
+                        type: string
+                        example: AM
+                      nome:
+                        type: string
+                        example: AMAZONAS
+                      codigo:
+                        type: string
+                        example: AM
+                      capital:
+                        type: boolean
+                      estado:
+                        type: string
+                        example: BRASIL
+                  atas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sqAta:
+                          type: integer
+                          description: Sequencial da ata.
+                        sqEleicao:
+                          type: integer
+                          format: int64
+                        nrPartido:
+                          type: integer
+                        sgPartido:
+                          type: string
+                          example: REPUBLICANOS
+                        nmPartido:
+                          type: string
+                        tpPartido:
+                          type: string
+                          description: "Tipo (ex.: \"P\" = partido)."
+                        urlIsilon:
+                          type: string
+                          format: nullable
+                          description: URL do arquivo da ata, quando disponível.
+                        nmArquivo:
+                          type: string
+                          format: nullable
+                        dtSincronizacao:
+                          type: string
+                          example: "2026-08-14 22:09:04"
+                        tipoAta:
+                          type: string
+                          example: E
+                        uid:
+                          type: string
 components:
   schemas:
     Candidato:
